@@ -1,0 +1,2 @@
+export const supabaseUrl = 'https://evbqkoyqgixyvkgcfzpu.supabase.co';
+export const supabasePublicKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2YnFrb3lxZ2l4eXZrZ2NmenB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4MTY5NjQsImV4cCI6MjA5NjM5Mjk2NH0.anZeFQ-32U3c3h0fWlAbbIfzGM2F2--P4ndQMM5aGN4';
