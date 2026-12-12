@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="MAHOU ARCHIVE. Read manga chapters and browse the archive in Persian and English.">
+  <meta name="theme-color" content="#f6eee7">
+  <title>MAHOU ARCHIVE</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="wordmark" href="./" aria-label="Mahou Archive home">
+        <img src="assets/mark.svg" alt="" width="34" height="34">
+        <span>MAHOU <strong>ARCHIVE</strong></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="./" data-nav="home">Home</a>
+        <a href="?view=library" data-nav="library">Manga</a>
+        <a href="?view=posts" data-nav="posts">Posts</a>
+      </nav>
+      <a class="search-link" href="?view=search" data-nav="search" aria-label="Search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      </a>
+    </div>
+  </header>
+  <main id="main" class="shell main">
+    <p class="notice" role="status">Loading the archive…</p>
+  </main>
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <a class="wordmark" href="./"><img src="assets/mark.svg" alt="" width="31" height="31"><span>MAHOU <strong>ARCHIVE</strong></span></a>
+      <nav aria-label="Archive links">
+        <a href="?view=playlists">Playlists</a>
+        <a href="https://mahouarchive.blogfa.com/">Blogfa archive ↗</a>
+        <a href="?view=studio">Writer studio ↗</a>
+      </nav>
+    </div>
+  </footer>
+  <template id="home-hero">
+    <section class="hero" aria-labelledby="archive-title">
+      <div class="hero-copy">
+        <p class="hero-label"><span aria-hidden="true">✦</span> THE MANGA ARCHIVE</p>
+        <h1 id="archive-title">MAHOU<br><em>ARCHIVE</em><span aria-hidden="true">.</span></h1>
+        <p class="hero-description" lang="fa" dir="rtl">آرشیو مانگا، ترجمه و یادداشت‌ها</p>
+        <a class="button button-pink" href="?view=library">Browse manga <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="hero-art">
+        <img src="assets/love-bullet.webp" alt="LOVE BULLET manga artwork with a white-haired cupid against a red background" fetchpriority="high">
+      </div>
+    </section>
+  </template>
+  <noscript><p class="shell notice">Enable JavaScript to browse the manga reader, posts, and comments.</p></noscript>
+</body>
+</html>
