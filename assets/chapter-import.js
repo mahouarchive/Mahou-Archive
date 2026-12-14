@@ -1,16 +1,16 @@
 import { maxImageBytes, imageExtensions } from './studio-media.js';
 
 const MiB = 1024 * 1024;
-const maxSourceBytes = 256 * MiB;
-const maxZipPageBytes = 32 * MiB;
-const maxPages = 250;
+export const maxImportBytes = 256 * MiB;
+export const maxSourcePageBytes = 32 * MiB;
+export const maxImportPages = 250;
 const maxEntries = 2000;
 const imageType = new Map(Object.entries(imageExtensions).map(([type, extension]) => [extension, type]));
 imageType.set('jpeg', 'image/jpeg');
-const fileOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+export const fileOrder = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 export async function importChapter(file, report) {
-  if (!file.size || file.size > maxSourceBytes) {
+  if (!file.size || file.size > maxImportBytes) {
     throw new Error('Choose a non-empty PDF or ZIP up to 256 MiB.');
   }
   const extension = file.name.split('.').pop().toLowerCase();
@@ -21,7 +21,7 @@ export async function importChapter(file, report) {
 
 function checkPageCount(count) {
   if (!count) throw new Error('No manga pages were found. A ZIP needs to contain page images.');
-  if (count > maxPages) throw new Error('This file has more than 250 pages. Split it before importing.');
+  if (count > maxImportPages) throw new Error('This file has more than 250 pages. Split it before importing.');
 }
 
 function pageSize(width, height) {
@@ -46,7 +46,7 @@ function encodePage(canvas, name) {
 }
 
 function checkOutput(bytes) {
-  if (bytes > maxSourceBytes) throw new Error('The imported pages total more than 256 MiB. Split this chapter before importing.');
+  if (bytes > maxImportBytes) throw new Error('The imported pages total more than 256 MiB. Split this chapter before importing.');
 }
 
 async function importPdf(file, report) {
@@ -100,7 +100,7 @@ async function importPdf(file, report) {
 }
 
 async function extractEntry(entry, name, type, budget) {
-  const limit = Math.min(maxZipPageBytes, budget);
+  const limit = Math.min(maxSourcePageBytes, budget);
   if (entry.uncompressedSize < 1 || entry.uncompressedSize > limit) {
     throw new Error(name + ' is empty or exceeds the ZIP import size limit.');
   }
@@ -117,7 +117,7 @@ async function extractEntry(entry, name, type, budget) {
   return new File(parts, name, { type });
 }
 
-async function prepareZipImage(file) {
+export async function preparePageImage(file) {
   let bitmap;
   try {
     bitmap = await createImageBitmap(file);
@@ -150,7 +150,7 @@ async function importZip(file, report) {
       if (++entries > maxEntries) throw new Error('This ZIP contains too many files. Make a ZIP with only the chapter images.');
       const path = entry.filename.split(/[\\/]/);
       const name = path.at(-1);
-      const type = name.includes('.') && imageType.get(name.split('.').pop().toLowerCase());
+      const type = pageImageType(name);
       if (entry.directory || !type || path.some(part => part === '__MACOSX' || part.startsWith('.'))) continue;
       if (entry.encrypted) throw new Error('This ZIP is password-protected. Import an unlocked copy.');
       images.push({ entry, name, type });
@@ -161,12 +161,16 @@ async function importZip(file, report) {
     let expanded = 0;
     for (const [index, { entry, name, type }] of images.entries()) {
       report(`Importing ZIP page ${index + 1} of ${images.length}…`);
-      const image = await extractEntry(entry, name, type, maxSourceBytes - expanded);
+      const image = await extractEntry(entry, name, type, maxImportBytes - expanded);
       expanded += image.size;
-      pages.push(await prepareZipImage(image));
+      pages.push(await preparePageImage(image));
     }
     return pages;
   } finally {
     await reader.close();
   }
+}
+
+export function pageImageType(name) {
+  return name.includes('.') ? imageType.get(name.split('.').pop().toLowerCase()) : undefined;
 }

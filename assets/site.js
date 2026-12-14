@@ -6,6 +6,7 @@ const main = document.querySelector('main');
 const params = new URLSearchParams(location.search);
 const view = params.get('view') ?? 'home';
 const id = params.get('id');
+const postsPerPage = 10;
 const library = { series: [], chapters: [], posts: [], playlists: [] };
 const activeNav = { series: 'library', read: 'library', post: 'posts' }[view] ?? view;
 document.querySelector(`[data-nav="${CSS.escape(activeNav)}"]`)?.setAttribute('aria-current', 'page');
@@ -44,9 +45,39 @@ function rows(items, empty = 'Nothing has been published here yet.') {
     el('span', { 'aria-hidden': 'true' }, '↗'))))) : el('p', { class: 'notice' }, empty);
 }
 
-function posts(items) {
+function posts(items, page) {
   return rows(items.map(item => ({ title: item.title, detail: item.date ?? dateLabel(item.published_at),
-    href: path('post', { id: item.id }) })));
+    href: path('post', { id: item.id, ...(page && { from: page }) }) })));
+}
+
+function postsPath(page) {
+  const number = Number(page);
+  return path('posts', Number.isSafeInteger(number) && number > 1 ? { page: number } : {});
+}
+
+function postArchive() {
+  const items = postList();
+  const total = Math.max(1, Math.ceil(items.length / postsPerPage));
+  const requested = Number(params.get('page'));
+  const page = Number.isSafeInteger(requested) ? Math.min(total, Math.max(1, requested)) : 1;
+  const start = (page - 1) * postsPerPage;
+  const list = posts(items.slice(start, start + postsPerPage), page);
+  if (total === 1) return [heading('Posts'), list];
+
+  const visible = new Set([1, total]);
+  const first = Math.max(1, Math.min(page - 2, total - 4));
+  for (let number = first; number <= Math.min(total, first + 4); number++) visible.add(number);
+  const nav = el('nav', { class: 'pagination', 'aria-label': 'Post pages' });
+  if (page > 1) nav.append(link('← Previous', postsPath(page - 1), 'button'));
+  let previous = 0;
+  for (const number of [...visible].sort((a, b) => a - b)) {
+    if (number - previous > 1) nav.append(el('span', { 'aria-hidden': 'true' }, '…'));
+    nav.append(el('a', { class: 'button', href: postsPath(number), 'aria-label': 'Page ' + number,
+      'aria-current': number === page ? 'page' : null }, String(number)));
+    previous = number;
+  }
+  if (page < total) nav.append(link('Next →', postsPath(page + 1), 'button'));
+  return [heading('Posts', `Page ${page} of ${total}`), list, nav];
 }
 
 function home() {
@@ -139,7 +170,7 @@ function postPage(post) {
   const seriesId = { 22: 'get-schooled', 25: 'twisted-wonderland' }[post.id];
   const cover = safeUrl(post.cover);
   return el('div', { class: 'content-column' },
-    heading(post.title, post.date ?? dateLabel(post.published_at), link('← Posts', path('posts'), 'back')),
+    heading(post.title, post.date ?? dateLabel(post.published_at), link('← Posts', postsPath(params.get('from')), 'back')),
     el('article', { class: 'post' },
       seriesId ? link('Read in the manga reader ↗', path('series', { id: seriesId }), 'button button-pink') : null,
       cover ? el('img', { src: cover.href, alt: '' }) : null,
@@ -229,7 +260,7 @@ function render() {
       nodes = [reader(chapter, seriesById(chapter.series), chaptersFor(chapter.series), params.get('page'))];
       break;
     }
-    case 'posts': title = 'Posts'; nodes = [heading(title), posts(postList())]; break;
+    case 'posts': title = 'Posts'; nodes = postArchive(); break;
     case 'playlists': title = 'Playlists'; nodes = [playlists()]; break;
     case 'post': {
       const post = library.posts.find(item => String(item.id) === id);

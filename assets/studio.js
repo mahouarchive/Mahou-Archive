@@ -2,6 +2,7 @@ import { collect, database, el, heading, link, path, safeUrl } from './shared.js
 import { maxImageBytes, imageExtensions } from './studio-media.js';
 
 const tables = { Post: 'mahou_posts', Chapter: 'mahou_chapters', Series: 'mahou_series' };
+const driveKeyStorage = 'mahou-drive-browser-key';
 
 function field(label, input) {
   return el('label', {}, label, input);
@@ -192,25 +193,41 @@ export function studio(library) {
       direction.value = current?.direction ?? 'rtl';
       const chapterFile = input('chapterFile', { type: 'file', accept: '.pdf,.zip,application/pdf,application/zip' });
       const importStatus = el('p', { class: 'muted', role: 'status' });
+      const driveLink = input('driveLink', { type: 'text', inputmode: 'url', placeholder: 'https://drive.google.com/…', autocomplete: 'off' });
+      const driveKey = el('input', { type: 'password', autocomplete: 'off', spellcheck: 'false' });
+      try { driveKey.value = localStorage.getItem(driveKeyStorage) ?? ''; } catch {}
+      const driveSetup = el('details', { class: 'drive-settings' }, el('summary', {}, 'Google Drive setup'),
+        el('div', { class: 'form' }, field('Google Drive API key', driveKey),
+          el('p', { class: 'muted' }, 'Enable Google Drive API and create a browser API key. Under Websites, allow ',
+            el('code', {}, location.origin + '/*'), ' and restrict the key to Google Drive API. The key stays in this browser.',
+            ' ', link('Enable Drive API ↗', 'https://console.cloud.google.com/apis/library/drive.googleapis.com'),
+            ' · ', link('Google Cloud credentials ↗', 'https://console.cloud.google.com/apis/credentials'))));
+      driveKey.addEventListener('change', () => {
+        try {
+          if (driveKey.value.trim()) localStorage.setItem(driveKeyStorage, driveKey.value.trim());
+          else localStorage.removeItem(driveKeyStorage);
+        } catch {}
+      });
+      const driveImport = button('Import from Drive');
       form.append(field('Series', series), el('div', { class: 'field-row' },
         field('Chapter number', input('number', { value: current?.number, required: '', maxlength: 32 })),
         field('Language', input('language', { value: current?.language ?? 'فارسی', required: '', maxlength: 60, dir: 'auto' }))),
       field('Page-turn direction', direction),
       field('Import a PDF or ZIP', chapterFile),
       el('p', { class: 'muted' }, 'Upload one chapter PDF or a ZIP of page images. Up to 256 MiB and 250 pages per import.'),
+      field('Google Drive link', driveLink), driveImport,
+      el('p', { class: 'muted' }, 'Use a PDF, ZIP, image, or folder of images shared as “Anyone with the link”.'),
+      driveSetup,
       importStatus,
       field('Add chapter images', pageFiles),
       el('p', { class: 'muted' }, 'Add JPG, PNG, GIF, WebP or AVIF images up to 6 MiB each. Use the arrows to change the reading order.'),
       queue);
-      chapterFile.addEventListener('change', async () => {
-        const file = chapterFile.files[0];
-        chapterFile.value = '';
-        if (!file || busy) return;
+      async function addImported(load) {
+        if (busy) return;
         const unlock = lock();
         importStatus.textContent = 'Preparing import…';
         try {
-          const { importChapter } = await import('./chapter-import.js');
-          const images = await importChapter(file, message => { importStatus.textContent = message; });
+          const images = await load(message => { importStatus.textContent = message; });
           pages.push(...images.map(file => ({ file, name: file.name })));
           updateQueue();
           importStatus.textContent = `Added ${images.length} ${images.length === 1 ? 'page' : 'pages'}. Review the order before publishing.`;
@@ -218,6 +235,40 @@ export function studio(library) {
           importStatus.textContent = error instanceof Error ? error.message : 'Could not import this file.';
         } finally {
           unlock();
+        }
+      }
+      chapterFile.addEventListener('change', () => {
+        const file = chapterFile.files[0];
+        chapterFile.value = '';
+        if (file) addImported(async report => {
+          const { importChapter } = await import('./chapter-import.js');
+          return importChapter(file, report);
+        });
+      });
+      function startDriveImport() {
+        const address = driveLink.value.trim();
+        const key = driveKey.value.trim();
+        if (!address) {
+          driveLink.focus();
+          importStatus.textContent = 'Paste a Google Drive sharing link first.';
+          return;
+        }
+        if (!key) {
+          driveSetup.open = true;
+          driveKey.focus();
+          importStatus.textContent = 'Add a Google Drive API key under Google Drive setup first.';
+          return;
+        }
+        addImported(async report => {
+          const { importFromDrive } = await import('./chapter-drive.js');
+          return importFromDrive(address, key, report);
+        });
+      }
+      driveImport.addEventListener('click', startDriveImport);
+      driveLink.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          startDriveImport();
         }
       });
       pageFiles.addEventListener('change', () => {

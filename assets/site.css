@@ -118,6 +118,10 @@ h1, h2, h3, .wordmark { font-family: var(--display), Vazirmatn, sans-serif; }
 .queue { list-style: none; padding: 0; display: grid; gap: 4px; margin: 0; }
 .queue li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid var(--border); padding: 5px; overflow-wrap: anywhere; }
 .queue li span { flex: 1 1 150px; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+.pagination [aria-current] { background: var(--ink); color: var(--white); }
+.drive-settings summary { cursor: pointer; font-weight: 700; }
+.drive-settings .form { margin-top: 9px; }
 .playlist-player { width: 100%; margin-top: 8px; }
 .track-list { padding-inline-start: 24px; }
 .track-list li + li { margin-top: 6px; }
