@@ -1,8 +1,7 @@
 import { collect, database, el, heading, link, path, safeUrl } from './shared.js';
+import { maxImageBytes, imageExtensions } from './studio-media.js';
 
 const tables = { Post: 'mahou_posts', Chapter: 'mahou_chapters', Series: 'mahou_series' };
-const maxBytes = 6 * 1024 * 1024;
-const allowedTypes = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif', 'image/gif': 'gif' };
 
 function field(label, input) {
   return el('label', {}, label, input);
@@ -17,7 +16,7 @@ function select(name, options) {
   return el('select', { name }, ...options.map(([value, title]) => el('option', { value }, title)));
 }
 function mediaInput(name, multiple = false) {
-  return input(name, { type: 'file', accept: Object.keys(allowedTypes).join(','), multiple: multiple ? '' : null });
+  return input(name, { type: 'file', accept: Object.keys(imageExtensions).join(','), multiple: multiple ? '' : null });
 }
 
 export function studio(library) {
@@ -110,8 +109,8 @@ export function studio(library) {
   }
 
   async function upload(file, user, dimensions = false) {
-    const extension = allowedTypes[file.type];
-    if (!extension || file.size > maxBytes) throw new Error(`${file.name} must be a supported image under 6 MiB.`);
+    const extension = imageExtensions[file.type];
+    if (!extension || file.size > maxImageBytes) throw new Error(`${file.name} must be a supported image up to 6 MiB.`);
     let size;
     if (dimensions) {
       const image = await createImageBitmap(file);
@@ -142,6 +141,18 @@ export function studio(library) {
     const pages = (current?.pages ?? []).map((page, index) => ({ data: page, name: 'Existing page ' + (index + 1) }));
     let savedCover = current?.cover ?? '';
     let uploadedCover;
+    let busy = false;
+
+    function lock() {
+      busy = true;
+      const controls = [...body.querySelectorAll('button, select, input, textarea')]
+        .filter(element => !element.disabled);
+      controls.forEach(element => { element.disabled = true; });
+      return () => {
+        controls.forEach(element => { element.disabled = false; });
+        busy = false;
+      };
+    }
 
     function updateQueue() {
       queue.replaceChildren(...pages.map((item, index) => {
@@ -179,12 +190,36 @@ export function studio(library) {
       series.value = current?.series ?? '';
       const direction = select('direction', [['rtl', 'Right to left'], ['ltr', 'Left to right']]);
       direction.value = current?.direction ?? 'rtl';
+      const chapterFile = input('chapterFile', { type: 'file', accept: '.pdf,.zip,application/pdf,application/zip' });
+      const importStatus = el('p', { class: 'muted', role: 'status' });
       form.append(field('Series', series), el('div', { class: 'field-row' },
         field('Chapter number', input('number', { value: current?.number, required: '', maxlength: 32 })),
         field('Language', input('language', { value: current?.language ?? 'فارسی', required: '', maxlength: 60, dir: 'auto' }))),
-      field('Page-turn direction', direction), field('Add chapter images', pageFiles),
-      el('p', { class: 'muted' }, 'Choose JPG, PNG, GIF, WebP or AVIF pages up to 6 MiB each. Use the arrows to change the reading order.'),
+      field('Page-turn direction', direction),
+      field('Import a PDF or ZIP', chapterFile),
+      el('p', { class: 'muted' }, 'Upload one chapter PDF or a ZIP of page images. Up to 256 MiB and 250 pages per import.'),
+      importStatus,
+      field('Add chapter images', pageFiles),
+      el('p', { class: 'muted' }, 'Add JPG, PNG, GIF, WebP or AVIF images up to 6 MiB each. Use the arrows to change the reading order.'),
       queue);
+      chapterFile.addEventListener('change', async () => {
+        const file = chapterFile.files[0];
+        chapterFile.value = '';
+        if (!file || busy) return;
+        const unlock = lock();
+        importStatus.textContent = 'Preparing import…';
+        try {
+          const { importChapter } = await import('./chapter-import.js');
+          const images = await importChapter(file, message => { importStatus.textContent = message; });
+          pages.push(...images.map(file => ({ file, name: file.name })));
+          updateQueue();
+          importStatus.textContent = `Added ${images.length} ${images.length === 1 ? 'page' : 'pages'}. Review the order before publishing.`;
+        } catch (error) {
+          importStatus.textContent = error instanceof Error ? error.message : 'Could not import this file.';
+        } finally {
+          unlock();
+        }
+      });
       pageFiles.addEventListener('change', () => {
         const files = [...pageFiles.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
         pages.push(...files.map(file => ({ file, name: file.name })));
@@ -200,6 +235,7 @@ export function studio(library) {
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (busy) return;
       const published = event.submitter?.value !== 'draft';
       const formData = new FormData(form);
       const val = name => String(formData.get(name) ?? '').trim();
@@ -229,9 +265,7 @@ export function studio(library) {
         status.textContent = 'Use an HTTP or HTTPS cover image URL.';
         return;
       }
-      const elements = [...form.elements].filter(element => !element.disabled);
-      elements.forEach(element => { element.disabled = true; });
-      body.querySelectorAll('button, select').forEach(element => { if (!form.contains(element)) element.disabled = true; });
+      const unlock = lock();
       try {
         status.textContent = 'Saving…';
         const file = coverFile.files[0];
@@ -271,16 +305,12 @@ export function studio(library) {
       } catch (error) {
         status.textContent = error.message || 'Could not save your changes. Try again.';
       } finally {
-        elements.forEach(element => { element.disabled = false; });
-        body.querySelectorAll('button, select').forEach(element => { if (!workspaceContains(element)) element.disabled = false; });
+        unlock();
       }
     });
     return form;
   }
 
-  function workspaceContains(element) {
-    return element.closest('form') !== null;
-  }
   connect();
   return page;
 }
